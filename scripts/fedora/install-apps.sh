@@ -110,7 +110,7 @@ install_react_drm() {
 	local installed_node_packages=() package daemon unit group groups
 	local missing_groups=()
 	local service_dir service_file temporary_file workdir_q start_q detach_q
-	local desktop extension_uuid extension_src extension_dst
+	local desktop extension_uuid extension_src extension_dst kwin_script_src
 	if ! has_t2_touchbar_model; then
 		return
 	fi
@@ -183,8 +183,13 @@ install_react_drm() {
 				fail "react-drm KWin script file is missing: $package"
 		done
 		info "installing TouchBar Dynamic Shortcuts KWin script for react-drm"
-		if run_as_target kpackagetool6 --type=KWin/Script --list 2>&1 |
-			grep -q touchbar_dynamicshortcuts; then
+		local kwin_list
+		kwin_list=$(run_as_target kpackagetool6 --type=KWin/Script --list 2>&1) || {
+			warn "kpackagetool6 --list failed, proceeding with fresh install:"
+			printf '%s\n' "$kwin_list" >&2
+			kwin_list=""
+		}
+		if grep -q touchbar_dynamicshortcuts <<<"$kwin_list"; then
 			info "removing previous KWin script"
 			run_as_target kpackagetool6 --type=KWin/Script -r touchbar_dynamicshortcuts ||
 				fail "failed to remove previous KWin script"

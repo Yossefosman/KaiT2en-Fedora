@@ -24,8 +24,8 @@ async function reloadScript(bus: dbus.MessageBus) {
       interface: 'org.kde.kwin.Scripting',
       member: 'start',
     }));
-  } catch (e: any) {
-    console.warn('[plasma] reloadScript:', e?.message ?? e);
+  } catch (e: unknown) {
+    console.warn('[plasma] reloadScript:', e);
   }
 }
 
@@ -34,21 +34,21 @@ export const plasma: ActiveWindowBackend = {
 
   async start(push) {
     let bus: dbus.MessageBus;
-    try { bus = dbus.sessionBus(); } catch { return null; }
+    try { bus = dbus.sessionBus(); } catch { console.warn('[plasma] session bus unavailable'); return null; }
 
     try {
-      const rc = await bus.requestName(SVC, 0);
-      if (rc !== 1 && rc !== 4) { bus.disconnect(); return null; }
+      const ret = await bus.requestName(SVC, 0);
+      if (ret !== 1 && ret !== 4) { bus.disconnect(); return null; }
 
       bus.addMethodHandler((msg: Message) => {
         if (msg.path !== PATH || msg.interface !== IFACE) return false;
 
         if (msg.member === 'SetActiveWindow') {
-          const klass = String(msg.body?.[0] ?? '');
+          const windowClass = String(msg.body?.[0] ?? '');
           const title = String(msg.body?.[1] ?? '');
           const pid   = Number(msg.body?.[2]) || 0;
-          console.warn('[plasma] active:', klass, title, pid);
-          push(!klass && !title ? EMPTY : { class: klass, title, pid });
+          console.debug('[plasma] active:', windowClass, title, pid);
+          push(!windowClass && !title ? EMPTY : { class: windowClass, title, pid });
           bus.send(Message.newMethodReturn(msg, '', []));
           return true;
         }
@@ -56,12 +56,13 @@ export const plasma: ActiveWindowBackend = {
         return false;
       });
 
-      reloadScript(bus);
+      reloadScript(bus).catch(e => console.warn('[plasma] reloadScript:', e));
 
       return () => {
         bus.disconnect();
       };
-    } catch {
+    } catch (e: unknown) {
+      console.warn('[plasma] failed to request D-Bus name:', e);
       bus.disconnect();
       return null;
     }

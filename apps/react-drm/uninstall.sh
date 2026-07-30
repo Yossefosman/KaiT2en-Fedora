@@ -19,6 +19,7 @@ UDEV_RULE="/etc/udev/rules.d/99-react-drm.rules"
 LEGACY_UDEV_RULE="/etc/udev/rules.d/99-react-drm-uinput.rules"
 
 info(){ printf '[uninstall] %s\n' "$*"; }
+warn(){ printf '[uninstall] warning: %s\n' "$*" >&2; }
 fail(){ printf '[uninstall] error: %s\n' "$1" >&2; exit 1; }
 trap 'printf "[uninstall] fatal: line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2; exit 1' ERR
 
@@ -87,9 +88,18 @@ remove_udev_rules() {
 # Remove the KWin script and disable it in kwinrc so it doesn't
 # re-appear after the next login.
 remove_kwin_script() {
+  local desktop list_output
+  desktop=$(systemctl --user show-environment 2>/dev/null |
+    awk -F= '$1 == "XDG_CURRENT_DESKTOP" { print tolower($2); exit }')
+  [[ "$desktop" == *kde* || "$desktop" == *plasma* ]] || return 0
   command -v kpackagetool6 >/dev/null 2>&1 || return 0
-  if kpackagetool6 --type=KWin/Script --list 2>&1 |
-     grep -q touchbar_dynamicshortcuts; then
+
+  list_output=$(kpackagetool6 --type=KWin/Script --list 2>&1) || {
+    warn "kpackagetool6 --list failed:"
+    printf '%s\n' "$list_output" >&2
+    return
+  }
+  if grep -q touchbar_dynamicshortcuts <<<"$list_output"; then
     info "disabling TouchBar Dynamic Shortcuts KWin script"
     kwriteconfig6 --file kwinrc --group Plugins \
       --key touchbar_dynamicshortcutsEnabled false ||

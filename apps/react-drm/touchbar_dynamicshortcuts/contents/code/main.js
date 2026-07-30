@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-var active = null;
+let active = null;
 
 function emit(window) {
     callDBus('org.touchbar.DynamicShortcuts',
@@ -16,16 +16,16 @@ function onCaption() {
     emit(active);
 }
 
-function onActivated(w) {
+function onActivated(win) {
     if (active) {
-        try { active.captionChanged.disconnect(onCaption); } catch (e) {}
+        try { active.captionChanged.disconnect(onCaption); } catch (e) { console.warn(e); }
     }
-    active = w;
-    if (w) {
-        try { w.captionChanged.connect(onCaption); } catch (e) {}
+    active = win;
+    if (win) {
+        try { win.captionChanged.connect(onCaption); } catch (e) { console.warn(e); }
     }
-    emit(w);
+    emit(win);
 }
 
 workspace.windowActivated.connect(onActivated);
-emit(workspace.activeWindow);
+onActivated(workspace.activeWindow);

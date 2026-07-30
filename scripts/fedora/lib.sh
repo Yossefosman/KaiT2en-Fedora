@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+can #!/usr/bin/env bash
 
 set -Eeuo pipefail
 
